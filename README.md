@@ -1,299 +1,336 @@
-# Neural Search (MVP v0.1.0)
+# 🔍 Neural Search – Hybrid Search Engine
 
-**Neural Search** is a privacy-first hybrid search engine that unifies **public internet search (via SearXNG)** and **local personal document search (via SQLite FTS5)** inside a responsive web application and a **Tauri v2** desktop application.
+### A Privacy-Focused Search Engine for the Web and Personal Documents
 
-> **Core Privacy Guarantee:** Personal documents, extracted text, and your SQLite FTS5 index remain strictly on your device. Only public web queries (`Web` or `All` mode) are sent to your configured SearXNG instance, and search queries are redacted (`?q=[REDACTED]`) from application logs by default.
-
----
-
-## Features
-
-- **Unified Hybrid Search (`GET /api/search?q=...&type=all|web|personal`):** Searches public web results and local personal documents concurrently with partial-failure resilience.
-- **Public Web Search (`GET /api/search/web`):** Connects to any configurable SearXNG instance, validates result URLs (`http://`/`https://` only), cleans HTML snippets, and opens links safely with `noopener noreferrer`.
-- **Local Personal Document Search (`GET /api/search/personal`):** Extracts text locally from **PDF** (`PyMuPDF`), **DOCX** (`python-docx`), **TXT**, and **Markdown (`.md`)** files into SQLite FTS5 with BM25 ranking, snippets, SHA-256 duplicate/change detection, and pagination.
-- **Minimalist Light/Dark UI:** Responsive web and desktop interface with **Home**, **Search Results**, **My Files**, **Settings**, and **Privacy & Data Flow** pages, keyboard shortcuts (`/` to focus, `Enter` to search, `Escape` to dismiss/clear).
-- **Desktop Application (Tauri v2):** Manages a local FastAPI sidecar process on an ephemeral loopback port, persists SQLite data in OS AppData, supports native file/folder pickers, opens indexed files via the OS with strict path/index validation, and shuts down the backend process tree safely on exit.
+<p align="center">
+  **Search Smarter. Find Faster. Stay Private.**
+</p>
 
 ---
 
-## Project Structure
+## 📌 About The Project
+
+**Neural Search** is a privacy-focused hybrid search engine designed to make information searching easier and more efficient. It allows users to search information from the public internet and their personal documents through a single platform.
+
+Usually, users need different applications to search the internet and find information inside personal files such as PDFs, Word documents and text files. Neural Search brings these two searching methods together in one application.
+
+The main objective of this project is to provide a simple, unified and privacy-focused searching experience where users can access web information and personal documents without switching between different platforms.
+
+Unlike traditional search engines, Neural Search also provides local document searching, allowing users to search their personal files while keeping document content on their own device.
+
+## 🎯 Project Objectives
+
+- To develop a single platform for web and personal document searching.
+- To make searching information from personal files easier and faster.
+- To provide relevant search results using text-based ranking techniques.
+- To maintain user privacy by keeping personal documents stored locally.
+- To integrate web search services with a local document search system.
+- To provide both web-based and desktop application access.
+
+## ✨ Key Features
+
+### 1. Web Search
+- Search information from the public internet.
+- Integrated with SearXNG for collecting web search results.
+- Displays relevant web pages based on user queries.
+
+### 2. Personal Document Search
+- Search information inside personal documents.
+- Supports PDF, DOCX, TXT and Markdown files.
+- Extracts text from documents and stores it in a local search index.
+- Displays relevant document information and text snippets.
+
+### 3. Combined Search
+- Search both the internet and personal documents at the same time.
+- Provides results from both sources through one interface.
+- Handles web search failures without stopping personal document searching.
+
+### 4. Smart Document Management
+- Add and index personal documents.
+- Detect duplicate and modified files using SHA-256 hashing.
+- Re-index updated documents.
+- Delete individual documents or clear the complete document index.
+
+### 5. Search Suggestions
+- Provides suggestions while entering search queries.
+- Uses available search history and indexed document information.
+- Supports optional web-based suggestions.
+
+### 6. Privacy and Security
+- Personal documents remain stored locally.
+- Document content is not uploaded to external web search services.
+- Search queries are hidden from application logs by default.
+- Provides options to manage and clear search history.
+- Includes file path and URL validation.
+
+### 7. Desktop Application
+- Provides desktop application support using Tauri v2.
+- Supports native file and folder selection.
+- Manages the local backend process through the desktop application.
+
+---
+
+## ⚙️ How Neural Search Works
+
+Neural Search follows a simple searching process:
+
+**Step 1 – Enter Search Query**
+
+The user enters a keyword or question in the search box.
+
+**Step 2 – Select Search Mode**
+
+The user can select one of three search options:
+
+- Web Search
+- Personal Document Search
+- Combined Search
+
+**Step 3 – Process the Query**
+
+Depending on the selected option:
+
+- SearXNG handles public web searches.
+- SQLite FTS5 searches locally indexed documents.
+- Combined mode executes both search processes.
+
+**Step 4 – Rank Search Results**
+
+BM25 ranking is used to identify and rank relevant personal document results.
+
+**Step 5 – Display Results**
+
+The application displays the search results in a simple and organized interface.
+
+### System Architecture
 
 ```text
-.
-├── backend/
-│   ├── app/
-│   │   ├── adapters/
-│   │   │   └── searxng_adapter.py     # Async SearXNG JSON client
-│   │   ├── api/
-│   │   │   ├── routes/
-│   │   │   │   ├── documents.py       # POST /index, /reindex; GET/DELETE /documents
-│   │   │   │   ├── health.py          # GET /api/health, /api/v1/health, /health
-│   │   │   │   ├── history.py         # GET/POST/DELETE /api/history
-│   │   │   │   ├── search.py          # GET /api/search, /search/web, /search/personal
-│   │   │   │   └── settings.py        # GET/PUT /api/settings
-│   │   │   ├── dependencies.py        # FastAPI service dependency providers
-│   │   │   └── router.py              # Aggregated API router
-│   │   ├── core/
-│   │   │   ├── config.py              # Pydantic Settings from environment variables
-│   │   │   ├── exceptions.py          # Structured domain & HTTP exceptions
-│   │   │   └── logging.py             # Logging with default ?q=[REDACTED] filter
-│   │   ├── database/
-│   │   │   ├── connection.py          # SQLite WAL connection & FTS5 probe
-│   │   │   ├── init_db.py             # Startup schema initialization
-│   │   │   └── migrations.py          # Ordered idempotent SQLite migrations
-│   │   ├── models/                    # Domain dataclasses
-│   │   ├── repositories/              # Parameterized SQLite & FTS5 repositories
-│   │   ├── schemas/                   # Pydantic request/response schemas
-│   │   ├── services/                  # Search, extraction, indexing, history, settings
-│   │   └── utils/                     # Path/symlink/URL security validators
-│   ├── tests/                         # Pytest suite (29 tests)
-│   ├── .env.example
-│   ├── pytest.ini
-│   ├── requirements.txt
-│   ├── requirements-desktop.txt
-│   └── run_server.py                  # Sidecar entrypoint for desktop builds
-├── desktop/
-│   ├── src-tauri/
-│   │   ├── binaries/                  # Built PyInstaller backend sidecar binary
-│   │   ├── capabilities/default.json  # Minimal Tauri v2 permissions
-│   │   ├── icons/                     # Desktop PNG/ICO assets
-│   │   ├── src/
-│   │   │   ├── backend.rs             # Managed sidecar lifecycle & Job Object shutdown
-│   │   │   ├── lib.rs                 # Tauri setup & validated open_indexed_file
-│   │   │   └── main.rs
-│   │   ├── Cargo.toml
-│   │   └── tauri.conf.json
-│   ├── package.json
-│   └── README.md
-├── docs/
-│   ├── architecture.md                # Architecture & privacy boundaries
-│   ├── release-notes.md               # v0.1.0 release notes & release checklist
-│   ├── searxng-setup.md               # SearXNG connection & Docker setup guide
-│   └── test-report.md                 # Phase 9 QA test report & known issues
-├── frontend/
-│   ├── src/
-│   │   ├── components/                # Reusable UI components (common, layout, search, files, settings)
-│   │   ├── context/                   # RouterContext & ThemeContext (Light/Dark/System)
-│   │   ├── hooks/                     # Stateful hooks for search, files, history, settings, health
-│   │   ├── pages/                     # HomePage, SearchResultsPage, MyFilesPage, SettingsPage, PrivacyPage
-│   │   ├── services/                  # Typed API adapters
-│   │   ├── styles/index.css           # Tailwind CSS v4 entry
-│   │   ├── types/                     # TypeScript interfaces
-│   │   ├── utils/tauriBridge.ts       # Tauri desktop runtime bridge
-│   │   ├── App.tsx
-│   │   ├── App.test.tsx               # Vitest UI & integration test suite (11 tests)
-│   │   └── main.tsx
-│   ├── .env.example
-│   ├── index.html
-│   ├── package.json
-│   └── vite.config.ts
-├── .gitignore
-└── README.md
+              USER
+                |
+                v
+         SEARCH INTERFACE
+                |
+                v
+         FASTAPI BACKEND
+                |
+       +--------+--------+
+       |                 |
+       v                 v
+   WEB SEARCH       PERSONAL SEARCH
+       |                 |
+       v                 v
+    SEARXNG          SQLITE FTS5
+       |                 |
+       v                 v
+   WEB RESULTS      BM25 RANKING
+       |                 |
+       +--------+--------+
+                |
+                v
+          SEARCH RESULTS
+                |
+                v
+          USER INTERFACE
 ```
 
 ---
 
-## Prerequisites
+## 🛠️ Technology Stack
 
-### For Web Development
-- **Python** 3.11+ (with SQLite FTS5 enabled)
-- **Node.js** 20+ and **npm**
-- *(Optional, for live public web search)* **Docker** or an accessible **SearXNG** instance with JSON output enabled
+The project uses the following technologies:
 
-### Additional Prerequisites for Desktop (Tauri) Builds on Windows
-- **Rust toolchain** (`rustup`, `rustc`, `cargo`)
-- **Visual Studio 2022 C++ Build Tools** (`Microsoft.VisualStudio.Workload.VCTools`)
-- **Microsoft Edge WebView2** (preinstalled on Windows 10/11)
+| Technology | Purpose |
+|---|---|
+| Python | Main backend programming language |
+| FastAPI | Backend API development |
+| React.js | Frontend user interface |
+| TypeScript | Frontend programming |
+| Tailwind CSS | Interface styling |
+| SQLite | Local database management |
+| SQLite FTS5 | Full-text document searching |
+| SearXNG | Public web search integration |
+| PyMuPDF | Extracting text from PDF files |
+| python-docx | Extracting text from Word documents |
+| Tauri v2 | Desktop application development |
+| Rust | Desktop application backend integration |
+
+## 🧠 Search Techniques and Algorithms
+
+**1. Full-Text Search (FTS5)**
+
+SQLite FTS5 is used to search words and text inside indexed documents. It helps users find relevant information without opening every file separately.
+
+**2. BM25 Ranking**
+
+BM25 is a ranking algorithm used to arrange search results according to their relevance. More relevant document matches are given higher priority.
+
+**3. SHA-256 Hashing**
+
+SHA-256 is used to identify duplicate or modified documents by checking their file content hashes.
+
+**4. Document Indexing**
+
+The system extracts text from supported files and stores searchable information in the local SQLite database.
 
 ---
 
-## Fresh Clone Installation
+## 🔐 Privacy and Data Security
 
-### 1. Backend Setup
+Privacy is one of the main goals of Neural Search.
 
-```powershell
+The project follows a local-first approach for personal document searching.
+
+- Personal document content stays on the user's device.
+- The local document index is stored in SQLite.
+- Personal document content is not sent to SearXNG.
+- Only web search queries are sent to the configured SearXNG service.
+- Search queries are redacted from application logs by default.
+- Users can control search history and privacy settings.
+
+**Important:** Web search queries may be forwarded by SearXNG to its configured upstream search engines.
+
+---
+
+## 💻 Installation and Setup
+
+Follow these steps to run the project locally.
+
+### Prerequisites
+
+Make sure the following tools are installed:
+
+- Python 3.11 or later
+- Node.js 20 or later
+- npm
+- SQLite with FTS5 support
+- Git
+- SearXNG instance with JSON output enabled (for web search)
+
+### Step 1: Clone the Repository
+
+```bash
+git clone https://github.com/YOUR-USERNAME/Neural-Search.git
+```
+
+Move into the project folder:
+
+```bash
+cd Neural-Search
+```
+
+### Step 2: Set Up the Backend
+
+Open a terminal and navigate to the backend folder:
+
+```bash
 cd backend
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
+```
+
+Install the required Python packages:
+
+```bash
 pip install -r requirements.txt
-Copy-Item .env.example .env
 ```
 
-*(If building the desktop sidecar binary, also install PyInstaller: `pip install -r requirements-desktop.txt`.)*
+Start the FastAPI backend:
 
-### 2. Frontend Setup
+```bash
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
 
-```powershell
+The backend will run at:
+
+```text
+http://127.0.0.1:8000
+```
+
+### Step 3: Set Up the Frontend
+
+Open another terminal:
+
+```bash
 cd frontend
-npm install
-Copy-Item .env.example .env
 ```
 
-### 3. Desktop Setup (Optional, for Tauri Desktop App)
+Install frontend dependencies:
 
-```powershell
-cd desktop
+```bash
 npm install
 ```
 
----
+Start the frontend:
 
-## Environment Variables
-
-### Backend (`backend/.env`)
-
-| Variable | Default | Description |
-| --- | --- | --- |
-| `APP_NAME` | `Neural Search API` | Service display name |
-| `APP_VERSION` | `0.1.0` | API version |
-| `ENVIRONMENT` | `development` | Environment label |
-| `LOG_LEVEL` | `INFO` | Python logging level |
-| `LOG_SEARCH_QUERIES` | `false` | When `false`, `?q=` query params are redacted as `[REDACTED]` in logs |
-| `API_PREFIX` | `/api/v1` | Secondary versioned prefix (routes are mounted on both `/api` and `API_PREFIX`) |
-| `HOST` | `127.0.0.1` | FastAPI bind host |
-| `PORT` | `8000` | FastAPI bind port |
-| `DATABASE_PATH` | `data/private_search.db` | SQLite database path (relative to `backend/` unless absolute) |
-| `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173,http://localhost:1420,http://127.0.0.1:1420,tauri://localhost,http://tauri.localhost` | Comma-separated allowed origins (wildcards `*` are stripped) |
-| `SEARXNG_URL` | `http://127.0.0.1:8080` | Base URL for your SearXNG instance |
-| `ALLOW_LOCAL_FOLDER_INDEXING` | `false` | Keep `false` for untrusted web deployments; automatically `true` in desktop mode |
-| `AUTHORIZED_INDEX_DIRS` | *(empty)* | Optional comma-separated root directories permitted for local folder path indexing |
-| `MAX_DOCUMENT_SIZE_MB` | `25` | Per-document file size cap in megabytes |
-| `DOCUMENT_VAULT_DIR` | `data/vault` | Local storage directory for explicitly uploaded browser files |
-
-### Frontend (`frontend/.env`)
-
-| Variable | Default | Description |
-| --- | --- | --- |
-| `VITE_APP_NAME` | `Neural Search` | Application header & page title |
-| `VITE_API_BASE_URL` | `http://127.0.0.1:8000` | Backend API base URL (overridden dynamically in Tauri desktop mode) |
-| `VITE_API_PREFIX` | `/api/v1` | Backend API prefix |
-| `VITE_REQUEST_TIMEOUT_MS` | `5000` | Default HTTP request timeout in milliseconds |
-
----
-
-## Running the Application
-
-### Web Mode (Two Terminals)
-
-**Terminal 1 — FastAPI Backend (`http://127.0.0.1:8000`):**
-```powershell
-cd backend
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
-```
-
-**Terminal 2 — React + Vite Frontend (`http://127.0.0.1:5173`):**
-```powershell
-cd frontend
+```bash
 npm run dev
 ```
 
-Open `http://127.0.0.1:5173` in your browser (Swagger API docs available at `http://127.0.0.1:8000/docs`).
+Open the local URL displayed by Vite in your browser.
 
-### Desktop Mode (Tauri)
+### Step 4: API Documentation
 
-First build the FastAPI sidecar (once, or whenever `backend/` changes — see **Desktop Build Instructions** below), then run:
+FastAPI provides interactive API documentation.
 
-```powershell
-cd desktop
-npm run dev
+Open the following URL:
+
+```text
+http://127.0.0.1:8000/docs
 ```
 
-Or run the compiled release executable directly:
+### Step 5: Configure SearXNG
 
-```powershell
-.\desktop\src-tauri\target\release\neural-search.exe
+For web searching, configure a running SearXNG instance with JSON output enabled.
+
+The default project address is:
+
+```text
+http://127.0.0.1:8080
 ```
+
+You can configure the SearXNG address through the application settings.
 
 ---
 
-## SearXNG Configuration
+## 📁 Supported Document Formats
 
-Neural Search queries a configurable SearXNG instance for public internet search. SearXNG acts as a metasearch proxy and forwards web queries to its enabled upstream engines; personal documents are never sent to SearXNG.
+Neural Search currently supports the following document formats:
 
-1. Ensure `json` is enabled in your SearXNG `settings.yml` (JSON output is disabled by default in SearXNG):
+| Document Type | File Extension |
+|---|---|
+| PDF | `.pdf` |
+| Word Document | `.docx` |
+| Text File | `.txt` |
+| Markdown | `.md` |
 
-```yaml
-use_default_settings: true
-search:
-  formats:
-    - html
-    - json
-```
-
-2. Run SearXNG locally via Docker (full instructions in [docs/searxng-setup.md](docs/searxng-setup.md)):
-
-```powershell
-docker run --rm -d --name neural-search-searxng -p 127.0.0.1:8080:8080 -v "${PWD}\searxng-config:/etc/searxng" ghcr.io/searxng/searxng:latest
-```
-
-3. Set `SEARXNG_URL` in `backend/.env` or update it directly in the **Settings** page inside the app.
+**Maximum file size:** 25 MB per file by default.
 
 ---
 
-## Build Instructions
+## 🧪 Testing
 
-### Frontend Production Build
+The project includes automated backend testing to check important application functions.
 
-```powershell
-cd frontend
-npm run build
-```
-
-### Desktop Sidecar & Tauri Release Build
-
-1. Build the standalone FastAPI sidecar binary into `desktop/src-tauri/binaries/`:
-
-```powershell
-cd backend
-.\.venv\Scripts\pip.exe install -r requirements-desktop.txt
-.\.venv\Scripts\pyinstaller.exe --noconfirm --clean --onefile --name "private-search-backend-x86_64-pc-windows-msvc" --distpath "..\desktop\src-tauri\binaries" --workpath "build\pyinstaller" --specpath "build" --paths "." --hidden-import "uvicorn.logging" --hidden-import "uvicorn.loops" --hidden-import "uvicorn.loops.auto" --hidden-import "uvicorn.protocols" --hidden-import "uvicorn.protocols.http" --hidden-import "uvicorn.protocols.http.auto" --hidden-import "uvicorn.lifespan" --hidden-import "uvicorn.lifespan.on" --collect-all "pymupdf" --collect-all "docx" run_server.py
-```
-
-2. Build the Tauri desktop executable (and NSIS installer):
-
-```powershell
-cd desktop
-npm run build
-```
-
-Output executable: `desktop/src-tauri/target/release/neural-search.exe`
+- 32 backend test functions across eight test modules.
+- Automated testing using pytest.
+- Rust tests for the desktop application.
+- Testing of document indexing, search operations, privacy controls and error handling.
 
 ---
 
-## Testing Commands
+## ⚠️ Current Limitations
 
-### Backend (`pytest` — 29 tests)
-```powershell
-cd backend
-.\.venv\Scripts\python.exe -m pytest
-```
+Although Neural Search provides multiple search features, some limitations remain:
 
-### Frontend (`vitest` — 11 tests)
-```powershell
-cd frontend
-npm test
-```
-
-### Desktop Rust (`cargo test` — 2 tests)
-```powershell
-cd desktop\src-tauri
-cargo test
-```
-
-Full Phase 9 QA report: [docs/test-report.md](docs/test-report.md).
+- Scanned PDFs without embedded text are not supported because OCR is not implemented.
+- Search ranking currently uses keyword-based BM25 rather than AI-based semantic search.
+- Web search requires a separately configured SearXNG instance.
+- Only four document formats are currently supported.
+- The desktop application is currently configured for Windows.
 
 ---
 
-## Known Limitations
+## 🔮 Future Scope
 
-- **SearXNG Dependency for Web Search:** Public web search requires a running SearXNG instance with `json` format enabled. When SearXNG is unreachable, `All` mode returns personal results alongside a `web_search_connection_error` notice, and `Web` mode returns HTTP `502`.
-- **Browser Filesystem Access:** Browsers cannot freely scan local directories. Web mode uses explicit browser file selection, while native folder scanning and OS default-app opening (`open_indexed_file`) require the Tauri desktop application.
-- **No OCR for Scanned PDFs:** Image-only scanned PDFs without embedded text yield empty text (OCR is outside MVP scope per the PRD).
-- **Windows NSIS Bundler File Lock:** On hosts with active real-time antivirus scanning, `makensis` during `tauri build` can occasionally hit `os error 32`; `npx tauri build --no-bundle` builds `neural-search.exe` reliably.
-- **Screenshots:** UI screenshots are omitted in this headless CLI release (`docs/screenshots` not bundled).
+The project can be improved further by introducing:
 
----
-
-## Release Notes & Checklist
-
-See [docs/release-notes.md](docs/release-notes.md) for the `v0.1.0` MVP release notes and release verification checklist.
+- **AI-Based Semantic Search:** Understand the meaning and context of user queries.
+- **OCR Integration:**
