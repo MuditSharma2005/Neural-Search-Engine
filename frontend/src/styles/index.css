@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-jet-950: #050608;
+  --color-jet-900: #0b0e14;
+  --color-jet-850: #111620;
+  --color-jet-800: #18202d;
+  --color-jet-700: #253042;
+
+  --color-cerulean-300: #67d4ff;
+  --color-cerulean-400: #33bfff;
+  --color-cerulean-500: #00a3e0;
+  --color-cerulean-600: #007ba7;
+  --color-cerulean-700: #006186;
+
+  --color-neonrose-300: #ff85b8;
+  --color-neonrose-400: #ff5ca1;
+  --color-neonrose-500: #ff2e7e;
+  --color-neonrose-600: #e11d68;
+}
+
+@layer base {
+  html {
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+      Roboto, sans-serif;
+    scroll-behavior: smooth;
+  }
+
+  html.dark {
+    color-scheme: dark;
+    background-color: #050608;
+  }
+
+  html.dark body {
+    background-color: #050608;
+    background-image:
+      radial-gradient(ellipse 70% 45% at 15% -5%, rgba(0, 163, 224, 0.14), transparent 65%),
+      radial-gradient(ellipse 65% 40% at 85% -10%, rgba(255, 46, 126, 0.11), transparent 65%);
+    background-attachment: fixed;
+  }
+
+  html:not(.dark) {
+    color-scheme: light;
+    background-color: #f6f8fc;
+  }
+
+  html:not(.dark) body {
+    background-color: #f6f8fc;
+    background-image:
+      radial-gradient(ellipse 70% 45% at 15% -5%, rgba(0, 123, 167, 0.08), transparent 65%),
+      radial-gradient(ellipse 65% 40% at 85% -10%, rgba(255, 46, 126, 0.06), transparent 65%);
+    background-attachment: fixed;
+  }
+}
